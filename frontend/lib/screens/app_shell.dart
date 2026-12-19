@@ -38,6 +38,7 @@ class _AppShellState extends State<AppShell> {
       body: IndexedStack(index: selectedIndex, children: screens),
 
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'app_shell_capture_fab',
         onPressed: openCapture,
         icon: const Icon(Icons.add),
         label: const Text('Capture'),

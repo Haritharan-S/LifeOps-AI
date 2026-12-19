@@ -47,13 +47,15 @@ class ExtractedItem(BaseModel):
     source_text: Optional[str] = None
 
     @field_validator(
-    "start_time",
-    "end_time",
-    mode="before",
-)
+        "deadline",
+        "start_time",
+        "end_time",
+        "amount",
+        mode="before",
+    )
     @classmethod
     def convert_null_string(cls, value):
-        if value == "null":
+        if isinstance(value, str) and value.strip().lower() == "null":
             return None
 
         return value

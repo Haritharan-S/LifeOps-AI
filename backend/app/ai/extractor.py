@@ -14,14 +14,13 @@ def extract_amount(text: str) -> Decimal | None:
     Rs. 1,248.50
     """
 
-    pattern = r"(?:₹|rs\.?\s*)([\d,]+(?:\.\d{1,2})?)"
-
+    pattern = r"(?:₹|rs\.?\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*rupees"
     match = re.search(pattern, text, re.IGNORECASE)
 
     if not match:
         return None
 
-    amount_text = match.group(1).replace(",", "")
+    amount_text = (match.group(1) or match.group(2)).replace(",", "")
 
     return Decimal(amount_text)
 
@@ -76,7 +75,10 @@ def extract_actions(text: str) -> ExtractionResult:
     # Task detection
     # -------------------------
 
-    if "submit" in text_lower or "bring" in text_lower:
+    if any(word in text_lower for word in [
+    "submit", "bring", "complete", "remind",
+    "assignment", "homework", "finish"
+]):
 
         items.append({
             "type": "task",

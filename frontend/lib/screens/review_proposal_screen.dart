@@ -17,6 +17,7 @@ class _ReviewProposalScreenState extends State<ReviewProposalScreen> {
 
   late final TextEditingController titleController;
   late final TextEditingController descriptionController;
+  late final TextEditingController amountController;
 
   DateTime? selectedDateTime;
 
@@ -32,6 +33,10 @@ class _ReviewProposalScreenState extends State<ReviewProposalScreen> {
       text: widget.proposal.description ?? '',
     );
 
+    amountController = TextEditingController(
+      text: widget.proposal.amount ?? '',
+    );
+
     if (widget.proposal.startTime != null) {
       selectedDateTime = DateTime.tryParse(widget.proposal.startTime!);
     }
@@ -41,6 +46,7 @@ class _ReviewProposalScreenState extends State<ReviewProposalScreen> {
   void dispose() {
     titleController.dispose();
     descriptionController.dispose();
+    amountController.dispose();
     super.dispose();
   }
 
@@ -98,6 +104,22 @@ class _ReviewProposalScreenState extends State<ReviewProposalScreen> {
       return;
     }
 
+    String? normalizedAmount;
+    if (widget.proposal.type == 'payment') {
+      final rawAmount = amountController.text.trim().replaceAll(',', '');
+      final parsedAmount = double.tryParse(rawAmount);
+
+      if (rawAmount.isEmpty ||
+          parsedAmount == null ||
+          !parsedAmount.isFinite ||
+          parsedAmount <= 0) {
+        _showMessage('Please enter a valid amount greater than zero');
+        return;
+      }
+
+      normalizedAmount = rawAmount;
+    }
+
     setState(() {
       isSaving = true;
     });
@@ -110,6 +132,11 @@ class _ReviewProposalScreenState extends State<ReviewProposalScreen> {
 
       if (selectedDateTime != null) {
         updates['start_time'] = selectedDateTime!.toIso8601String();
+      }
+
+      if (normalizedAmount != null) {
+        updates['amount'] = normalizedAmount;
+        updates['currency'] = widget.proposal.currency ?? 'INR';
       }
 
       await apiService.updateProposal(
@@ -144,6 +171,7 @@ class _ReviewProposalScreenState extends State<ReviewProposalScreen> {
   Widget build(BuildContext context) {
     final needsDateTime =
         widget.proposal.type == 'reminder' || widget.proposal.type == 'event';
+    final isPayment = widget.proposal.type == 'payment';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Review Proposal')),
@@ -200,6 +228,21 @@ class _ReviewProposalScreenState extends State<ReviewProposalScreen> {
               border: OutlineInputBorder(),
             ),
           ),
+
+          if (isPayment) ...[
+            const SizedBox(height: 20),
+
+            TextField(
+              controller: amountController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Amount (${widget.proposal.currency ?? 'INR'})',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
 
           if (needsDateTime) ...[
             const SizedBox(height: 20),

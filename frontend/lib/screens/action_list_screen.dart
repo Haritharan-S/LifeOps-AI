@@ -123,7 +123,11 @@ class _ActionListScreenState extends State<ActionListScreen> {
           return;
 
         case ActionCategory.reminders:
-          await apiService.completeReminder(id);
+          if (item['status'] == 'completed') {
+            await apiService.reopenReminder(id);
+          } else {
+            await apiService.completeReminder(id);
+          }
           break;
       }
 
@@ -157,6 +161,10 @@ class _ActionListScreenState extends State<ActionListScreen> {
         return '';
 
       case ActionCategory.reminders:
+        if (item['status'] == 'completed') {
+          return 'Reminder reopened.';
+        }
+
         return 'Reminder completed.';
     }
   }
@@ -300,17 +308,12 @@ class _ActionListScreenState extends State<ActionListScreen> {
         return null;
 
       case ActionCategory.reminders:
-        if (isCompleted(item)) {
-          return const Chip(
-            avatar: Icon(Icons.check, size: 16),
-            label: Text('Done'),
-          );
-        }
+        final completed = isCompleted(item);
 
         return TextButton.icon(
           onPressed: () => performAction(item),
-          icon: const Icon(Icons.check),
-          label: const Text('Complete'),
+          icon: Icon(completed ? Icons.refresh : Icons.check),
+          label: Text(completed ? 'Reopen' : 'Complete'),
         );
     }
   }

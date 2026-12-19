@@ -48,6 +48,7 @@ class _InboxScreenState extends State<InboxScreen> {
       appBar: AppBar(title: const Text('LifeOps')),
 
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'inbox_capture_fab',
         onPressed: openCapture,
         icon: const Icon(Icons.add),
         label: const Text('Capture'),

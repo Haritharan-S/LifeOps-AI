@@ -188,11 +188,12 @@ def analyze_event(
         else:
             urgency = 20
 
-        classification = (
-            "today"
-            if start_time.date() == now.date()
-            else "upcoming"
-        )
+        if start_time.date() == now.date():
+            classification = "today"
+        elif start_time.date() == now.date() + timedelta(days=1):
+            classification = "tomorrow"
+        else:
+            classification = "upcoming"
 
     score = min(
         urgency + 10,
@@ -237,11 +238,12 @@ def analyze_reminder(
         else:
             urgency = 20
 
-        classification = (
-            "today"
-            if reminder_time.date() == now.date()
-            else "upcoming"
-        )
+        if reminder_time.date() == now.date():
+            classification = "today"
+        elif reminder_time.date() == now.date() + timedelta(days=1):
+            classification = "tomorrow"
+        else:
+            classification = "upcoming"
 
     return {
         "id": reminder.id,

@@ -47,6 +47,20 @@ class _TodayScreenState extends State<TodayScreen> {
     }
   }
 
+  String getGreeting() {
+    final hour = DateTime.now().hour;
+
+    if (hour < 12) {
+      return 'Good morning 👋';
+    }
+
+    if (hour < 17) {
+      return 'Good afternoon 👋';
+    }
+
+    return 'Good evening 👋';
+  }
+
   String formatDate(String? value) {
     if (value == null || value.isEmpty) {
       return '';
@@ -73,6 +87,29 @@ class _TodayScreenState extends State<TodayScreen> {
       return '${months[date.month - 1]} ${date.day}, ${date.year}';
     } catch (_) {
       return value;
+    }
+  }
+
+  String formatDateTime(String? value) {
+    if (value == null || value.isEmpty) {
+      return '';
+    }
+
+    final formattedDate = formatDate(value);
+
+    if (!value.contains('T')) {
+      return formattedDate;
+    }
+
+    try {
+      final dateTime = DateTime.parse(value);
+      final hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
+      final minute = dateTime.minute.toString().padLeft(2, '0');
+      final period = dateTime.hour >= 12 ? 'PM' : 'AM';
+
+      return '$formattedDate • $hour:$minute $period';
+    } catch (_) {
+      return formattedDate;
     }
   }
 
@@ -229,12 +266,21 @@ class _TodayScreenState extends State<TodayScreen> {
 
     String secondary = '';
 
-    if (type == 'payment' && amount != null) {
-      secondary = formatAmount(amount, currency);
+    if (type == 'payment') {
+      final amountText = amount != null ? formatAmount(amount, currency) : '';
+      final dueText = deadline != null && deadline.isNotEmpty
+          ? 'Due ${formatDate(deadline)}'
+          : '';
+
+      if (amountText.isNotEmpty && dueText.isNotEmpty) {
+        secondary = '$amountText • $dueText';
+      } else {
+        secondary = amountText.isNotEmpty ? amountText : dueText;
+      }
     } else if (type == 'event' && startTime != null) {
-      secondary = formatDate(startTime);
+      secondary = formatDateTime(startTime);
     } else if (type == 'reminder' && reminderTime != null) {
-      secondary = formatDate(reminderTime);
+      secondary = formatDateTime(reminderTime);
     } else if (deadline != null) {
       secondary = formatDate(deadline);
     }
@@ -426,7 +472,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
-                    'Good afternoon 👋',
+                    getGreeting(),
                     style: Theme.of(context).textTheme.headlineMedium
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
