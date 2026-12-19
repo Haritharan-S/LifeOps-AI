@@ -12,6 +12,7 @@ from app.ai.validator import validate_item
 from app.database.database import get_db
 from app.database.models import ProposalDB, SourceDB
 from app.models.source import CreateSourceRequest
+from app.security import rate_limit_sources
 from app.services.document_service import extract_text
 MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10 MB
 
@@ -25,7 +26,7 @@ router = APIRouter(
 # CREATE SOURCE FROM TEXT
 # ---------------------------------------------------------
 
-@router.post("/")
+@router.post("/", dependencies=[Depends(rate_limit_sources)])
 def create_source(
     request: CreateSourceRequest,
     db: Session = Depends(get_db),
@@ -101,7 +102,7 @@ def create_source(
 # CREATE SOURCE FROM TEXT
 # ---------------------------------------------------------
 
-@router.post("/text")
+@router.post("/text", dependencies=[Depends(rate_limit_sources)])
 def create_text_source(
     request: CreateSourceRequest,
     db: Session = Depends(get_db),
@@ -180,7 +181,7 @@ def create_text_source(
 # UPLOAD PDF / IMAGE
 # ---------------------------------------------------------
 
-@router.post("/upload")
+@router.post("/upload", dependencies=[Depends(rate_limit_sources)])
 async def upload_source(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),

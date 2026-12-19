@@ -5,14 +5,33 @@ import 'package:http/http.dart' as http;
 import '../models/proposal.dart';
 
 class ApiService {
-  static const String baseUrl = 'http://127.0.0.1:8000';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8000',
+  );
+
+  static const String apiKey = String.fromEnvironment('API_KEY');
+
+  Map<String, String> _headers({Map<String, String>? extra}) {
+    final headers = <String, String>{};
+    if (apiKey.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $apiKey';
+    }
+    if (extra != null) {
+      headers.addAll(extra);
+    }
+    return headers;
+  }
 
   // =========================================================
   // PROPOSALS
   // =========================================================
 
   Future<List<Proposal>> getPendingProposals() async {
-    final response = await http.get(Uri.parse('$baseUrl/proposals/pending'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/proposals/pending'),
+      headers: _headers(),
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -31,6 +50,7 @@ class ApiService {
   Future<void> approveProposal(int proposalId) async {
     final response = await http.post(
       Uri.parse('$baseUrl/proposals/$proposalId/approve'),
+      headers: _headers(),
     );
 
     if (response.statusCode != 200) {
@@ -44,6 +64,7 @@ class ApiService {
   Future<void> rejectProposal(int proposalId) async {
     final response = await http.post(
       Uri.parse('$baseUrl/proposals/$proposalId/reject'),
+      headers: _headers(),
     );
 
     if (response.statusCode != 200) {
@@ -60,7 +81,7 @@ class ApiService {
   }) async {
     final response = await http.put(
       Uri.parse('$baseUrl/proposals/$proposalId'),
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(extra: {'Content-Type': 'application/json'}),
       body: jsonEncode(updates),
     );
 
@@ -79,7 +100,7 @@ class ApiService {
   Future<void> createTextSource(String text) async {
     final response = await http.post(
       Uri.parse('$baseUrl/sources/text'),
-      headers: {'Content-Type': 'application/json'},
+      headers: _headers(extra: {'Content-Type': 'application/json'}),
       body: jsonEncode({'text': text}),
     );
 
@@ -96,6 +117,10 @@ class ApiService {
       'POST',
       Uri.parse('$baseUrl/sources/upload'),
     );
+
+    if (apiKey.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $apiKey';
+    }
 
     request.files.add(await http.MultipartFile.fromPath('file', filePath));
 
@@ -116,7 +141,10 @@ class ApiService {
   // =========================================================
 
   Future<Map<String, dynamic>> getToday() async {
-    final response = await http.get(Uri.parse('$baseUrl/today/'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/today/'),
+      headers: _headers(),
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -133,7 +161,10 @@ class ApiService {
   // =========================================================
 
   Future<List<dynamic>> getTasks() async {
-    final response = await http.get(Uri.parse('$baseUrl/actions/tasks'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/actions/tasks'),
+      headers: _headers(),
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -151,6 +182,7 @@ class ApiService {
         '$baseUrl/actions/tasks/'
         '$taskId/complete',
       ),
+      headers: _headers(),
     );
 
     if (response.statusCode != 200) {
@@ -167,6 +199,7 @@ class ApiService {
         '$baseUrl/actions/tasks/'
         '$taskId/reopen',
       ),
+      headers: _headers(),
     );
 
     if (response.statusCode != 200) {
@@ -182,7 +215,10 @@ class ApiService {
   // =========================================================
 
   Future<List<dynamic>> getPayments() async {
-    final response = await http.get(Uri.parse('$baseUrl/actions/payments'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/actions/payments'),
+      headers: _headers(),
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -200,6 +236,7 @@ class ApiService {
         '$baseUrl/actions/payments/'
         '$paymentId/complete',
       ),
+      headers: _headers(),
     );
 
     if (response.statusCode != 200) {
@@ -215,7 +252,10 @@ class ApiService {
   // =========================================================
 
   Future<List<dynamic>> getEvents() async {
-    final response = await http.get(Uri.parse('$baseUrl/actions/events'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/actions/events'),
+      headers: _headers(),
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -232,7 +272,10 @@ class ApiService {
   // =========================================================
 
   Future<List<dynamic>> getReminders() async {
-    final response = await http.get(Uri.parse('$baseUrl/actions/reminders'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/actions/reminders'),
+      headers: _headers(),
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -250,6 +293,7 @@ class ApiService {
         '$baseUrl/actions/reminders/'
         '$reminderId/complete',
       ),
+      headers: _headers(),
     );
 
     if (response.statusCode != 200) {
@@ -266,6 +310,7 @@ class ApiService {
         '$baseUrl/actions/reminders/'
         '$reminderId/reopen',
       ),
+      headers: _headers(),
     );
 
     if (response.statusCode != 200) {

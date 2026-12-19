@@ -1,5 +1,8 @@
 from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
+
+INDIA_TZ = ZoneInfo("Asia/Kolkata")
 
 
 def days_until(target_date: date, today: date) -> int:
@@ -269,8 +272,8 @@ def build_intelligence(
     Build the complete LifeOps intelligence layer.
     """
 
-    today = date.today()
-    now = datetime.now()
+    now = datetime.now(INDIA_TZ).replace(tzinfo=None)
+    today = now.date()
 
     analyzed = []
 

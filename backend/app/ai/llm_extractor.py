@@ -1,37 +1,34 @@
 import json
 import logging
-from datetime import date, datetime, timedelta
+import os
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-
-INDIA_TZ = ZoneInfo("Asia/Kolkata")
 
 import requests
 from pydantic import ValidationError
 
 from app.ai.extractor import extract_actions
+from app.ai.openai_compatible_provider import extract_with_openai_compatible
 from app.ai.schemas import ExtractionResult
 
 
+INDIA_TZ = ZoneInfo("Asia/Kolkata")
 logger = logging.getLogger(__name__)
 
-OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
-MODEL = "llama3.2:3b"
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/generate")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+MODEL = OLLAMA_MODEL
 
 
-def extract_actions_with_llm(text: str) -> ExtractionResult:
-    """
-    Extract actionable information using Ollama.
+def build_extraction_prompt(text: str) -> str:
+    today_ist = datetime.now(INDIA_TZ).date()
+    tomorrow_iso = (today_ist + timedelta(days=1)).isoformat()
 
-    If Ollama fails or returns invalid data,
-    use the deterministic extraction engine.
-    """
-
-    tomorrow_iso = (datetime.now(INDIA_TZ).date() + timedelta(days=1)).isoformat()
-
-    prompt = f"""
+    return f"""
 You are the LifeOps AI extraction engine.
 
-Current date: {date.today().isoformat()}
+Current date: {today_ist.isoformat()}
 
 Extract actionable information from the user's message.
 
@@ -82,38 +79,79 @@ User message:
 {text}
 """
 
+
+def _normalize_parsed_datetimes(parsed_output: dict) -> dict:
+    for item in parsed_output.get("items", []):
+        if not isinstance(item, dict):
+            continue
+
+        for field in ("start_time", "end_time"):
+            value = item.get(field)
+
+            if isinstance(value, str) and value.strip().lower() not in ("", "null"):
+                dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=INDIA_TZ)
+                else:
+                    dt = dt.astimezone(INDIA_TZ)
+
+                item[field] = dt.replace(tzinfo=None).isoformat()
+
+    return parsed_output
+
+
+def _extract_with_ollama(prompt: str) -> dict:
+    response = requests.post(
+        OLLAMA_URL,
+        json={
+            "model": OLLAMA_MODEL,
+            "prompt": prompt,
+            "stream": False,
+            "format": "json",
+        },
+        timeout=(5, 120),
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+    raw_output = data["response"]
+    parsed_output = json.loads(raw_output)
+
+    if not isinstance(parsed_output, dict):
+        raise ValueError("Ollama JSON output must be an object.")
+
+    return parsed_output
+
+
+def extract_actions_with_llm(text: str) -> ExtractionResult:
+    """
+    Extract actionable information using the configured LLM provider.
+
+    Supported LLM_PROVIDER values:
+    - ollama (default, local development)
+    - openai_compatible (hosted chat completions API)
+
+    If the provider fails, is misconfigured, or returns invalid data,
+    use the deterministic extraction engine.
+    """
+    provider = os.getenv("LLM_PROVIDER", LLM_PROVIDER).strip().lower() or "ollama"
+    prompt = build_extraction_prompt(text)
+
     try:
-        response = requests.post(
-            OLLAMA_URL,
-            json={
-                "model": MODEL,
-                "prompt": prompt,
-                "stream": False,
-                "format": "json",
-            },
-            timeout=(5, 120),
-        )
+        if provider == "ollama":
+            parsed_output = _extract_with_ollama(prompt)
+        elif provider == "openai_compatible":
+            parsed_output = extract_with_openai_compatible(prompt)
+        else:
+            logger.error(
+                "Unsupported LLM_PROVIDER '%s'. Using deterministic fallback.",
+                provider,
+            )
+            return extract_actions(text)
 
-        response.raise_for_status()
-
-        data = response.json()
-        raw_output = data["response"]
-
-        parsed_output = json.loads(raw_output)
-        for item in parsed_output.get("items", []):
-            for field in ("start_time", "end_time"):
-                value = item.get(field)
-
-                if isinstance(value, str) and value.strip().lower() not in ("", "null"):
-                    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-                    if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=INDIA_TZ)
-                    else:
-                        dt = dt.astimezone(INDIA_TZ)
-
-                    item[field] = dt.replace(tzinfo=None).isoformat()
-
+        parsed_output = _normalize_parsed_datetimes(parsed_output)
         return ExtractionResult.model_validate(parsed_output)
 
     except (
@@ -122,9 +160,11 @@ User message:
         KeyError,
         TypeError,
         ValidationError,
-    ):
-        logger.exception(
-            "LLM extraction failed. Using deterministic fallback."
+    ) as exc:
+        logger.warning(
+            "LLM extraction failed using provider '%s' (%s). "
+            "Using deterministic fallback.",
+            provider,
+            type(exc).__name__,
         )
-
         return extract_actions(text)

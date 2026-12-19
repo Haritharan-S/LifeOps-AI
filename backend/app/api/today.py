@@ -1,4 +1,7 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+INDIA_TZ = ZoneInfo("Asia/Kolkata")
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -25,10 +28,9 @@ router = APIRouter(
 def get_today(
     db: Session = Depends(get_db),
 ):
-    today = date.today()
+    now = datetime.now(INDIA_TZ).replace(tzinfo=None)
+    today = now.date()
     tomorrow = today + timedelta(days=1)
-
-    now = datetime.now()
 
     # -------------------------------------------------
     # TASKS

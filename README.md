@@ -68,7 +68,7 @@ cd LifeOps-AI
 cd backend
 python -m venv .venv
 source .venv/bin/activate
-pip install fastapi uvicorn sqlalchemy alembic psycopg2-binary pydantic python-dotenv requests python-multipart pymupdf
+pip install -r requirements.txt
 cp .env.example .env
 ```
 
@@ -116,16 +116,61 @@ flutter pub get
 flutter run
 ```
 
-The current API service uses `http://127.0.0.1:8000` as its base URL. For a physical device or a different deployment environment, update the API base URL to the address reachable from that device.
+The current API service defaults to `http://127.0.0.1:8000` and supports build-time configuration:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://your-service.onrender.com --dart-define=API_KEY=your_api_key
+```
+
+## Docker & Render deployment
+
+The backend ships with [backend/Dockerfile](backend/Dockerfile) (`python:3.12-slim` with `tesseract-ocr`, `libpq5`, and `tzdata`) and a Render Blueprint at [render.yaml](render.yaml).
+
+### Local Docker build
+
+```bash
+docker build -t lifeops-backend backend
+```
+
+On startup, the container runs:
+
+1. Production security config validation (`validate_security_config()` — fails fast if `API_KEY` is missing in production)
+2. `alembic upgrade head` (applies schema migrations)
+3. `python -m app.database.seed` (idempotently ensures default user `id=1` exists)
+4. `uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}`
+
+### Deploy on Render
+
+1. Create a new **Blueprint** on Render connected to this repository (uses `render.yaml`), or create a **PostgreSQL** database and a **Docker Web Service** with `rootDir: backend` and `healthCheckPath: /`.
+2. Verify/configure environment variables:
+
+| Variable | Configuration | Notes |
+|---|---|---|
+| `DATABASE_URL` | Auto-linked from `lifeops-db` | Normalized from `postgres://` to `postgresql+psycopg2://` |
+| `APP_ENV` | `production` | Disables `/docs`, `/redoc`, `/openapi.json`; requires `API_KEY` |
+| `API_KEY` | Auto-generated or manual | Required in production; sent by Flutter as `Authorization: Bearer <key>` |
+| `LLM_PROVIDER` | `openai_compatible` | Use `ollama` for local development only |
+| `LLM_API_URL` | **Manual** | Hosted chat completions endpoint (e.g. `https://api.openai.com/v1/chat/completions`) |
+| `LLM_API_KEY` | **Manual** | Backend-only secret; **never** pass to Flutter |
+| `LLM_MODEL` | **Manual** | Model identifier supported by your hosted provider |
+| `RATE_LIMIT_MAX_REQUESTS` | `20` (default) | Per-route sliding-window limit (single-instance demo only) |
+| `RATE_LIMIT_WINDOW_SECONDS` | `60` (default) | Sliding-window duration in seconds |
+| `DEFAULT_USER_NAME` / `DEFAULT_USER_EMAIL` | Optional | Used only when seeding `id=1` on a fresh database |
+
+> **Security & operational notes:**
+> - Missing `API_KEY` prevents startup when `APP_ENV=production` or `RENDER=true`.
+> - `GET /` stays public for Render health checks; all other endpoints require `Authorization: Bearer <API_KEY>`.
+> - In-memory rate limiting on `/sources/*` is suitable only for a single-instance demo.
+> - Render free-tier web services sleep when idle and free PostgreSQL databases have retention limits.
+> - Keep `LLM_API_KEY` strictly on the backend.
 
 ## Current limitations
 
-- Authentication and multi-user authorization are not implemented yet.
-- The frontend's API base URL is currently configured for local development.
-- Deployment and production operations (monitoring, backups, and secret management) still need to be completed.
-- The project needs broader end-to-end testing across capture, proposal review, approval, and action management.
-
-Do not use this development version with sensitive or critical personal data.
+- Authentication uses a single shared bearer API key (`user_id=1`); multi-user authentication is not implemented yet.
+- Flutter `--dart-define=API_KEY` bundles the shared key into the client binary and is suitable only for private/demo deployments.
+- In-memory rate limiting is not shared across multiple workers or instances.
+- CORS middleware is not yet configured for cross-origin Flutter Web clients.
+- Do not use this development version with sensitive or critical personal data.
 
 ## Roadmap
 

@@ -1,0 +1,13 @@
+# LifeOps AI Backend - Runtime Dependencies (Target: Python 3.12)
+alembic==1.19.2
+fastapi==0.141.1
+pillow==12.3.0
+psycopg2-binary==2.9.12
+pydantic==2.13.5
+pymupdf==1.28.2
+pytesseract==0.3.13
+python-dotenv==1.2.4
+python-multipart==0.0.32
+requests==2.34.2
+SQLAlchemy==2.0.52
+uvicorn==0.52.4
