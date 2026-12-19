@@ -141,12 +141,12 @@ On startup, the container runs:
 
 ### Deploy on Render
 
-1. Create a new **Blueprint** on Render connected to this repository (uses `render.yaml`), or create a **PostgreSQL** database and a **Docker Web Service** with `rootDir: backend` and `healthCheckPath: /`.
+1. Create a new **Blueprint** on Render connected to this repository (uses `render.yaml`), or create a **Docker Web Service** with `rootDir: backend` and `healthCheckPath: /`.
 2. Verify/configure environment variables:
 
 | Variable | Configuration | Notes |
 |---|---|---|
-| `DATABASE_URL` | Auto-linked from `lifeops-db` | Normalized from `postgres://` to `postgresql+psycopg2://` |
+| `DATABASE_URL` | **Manual** | Your external Neon PostgreSQL connection string (including `sslmode=require`; normalized from `postgres://` or `postgresql://` to `postgresql+psycopg2://`) |
 | `APP_ENV` | `production` | Disables `/docs`, `/redoc`, `/openapi.json`; requires `API_KEY` |
 | `API_KEY` | Auto-generated or manual | Required in production; sent by Flutter as `Authorization: Bearer <key>` |
 | `LLM_PROVIDER` | `openai_compatible` | Use `ollama` for local development only |
@@ -161,7 +161,7 @@ On startup, the container runs:
 > - Missing `API_KEY` prevents startup when `APP_ENV=production` or `RENDER=true`.
 > - `GET /` stays public for Render health checks; all other endpoints require `Authorization: Bearer <API_KEY>`.
 > - In-memory rate limiting on `/sources/*` is suitable only for a single-instance demo.
-> - Render free-tier web services sleep when idle and free PostgreSQL databases have retention limits.
+> - Render free-tier web services sleep when idle; the database is hosted externally on Neon PostgreSQL.
 > - Keep `LLM_API_KEY` strictly on the backend.
 
 ## Current limitations
